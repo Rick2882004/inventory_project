@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Inventory Dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Inventory Management Dashboard</h1>
+
+<div class="form">
+
+<input id="name" placeholder="Product Name">
+<input id="manufacturer" placeholder="Manufacturer">
+<input id="price" placeholder="Price">
+<input id="description" placeholder="Description">
+
+<button onclick="addProduct()">Add Product</button>
+
+</div>
+
+<br>
+
+<input id="search" placeholder="Search product..." onkeyup="searchProduct()">
+
+<br><br>
+
+<table>
+
+<thead>
+<tr>
+<th>Name</th>
+<th>Manufacturer</th>
+<th>Price</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="tableBody">
+
+</tbody>
+
+</table>
+
+<br><br>
+
+<h2>Manufacturer Distribution</h2>
+
+<canvas id="chart" width="400" height="200"></canvas>
+
+</div>
+
+<script>
+
+function addProduct(){
+
+fetch("/add",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+name:document.getElementById("name").value,
+manufacturer:document.getElementById("manufacturer").value,
+price:document.getElementById("price").value,
+description:document.getElementById("description").value
+})
+})
+.then(res=>res.json())
+.then(data=>{
+alert(data.message)
+loadProducts()
+})
+
+}
+
+
+function loadProducts(){
+
+fetch("/view")
+.then(res=>res.json())
+.then(data=>{
+
+let table=document.getElementById("tableBody")
+table.innerHTML=""
+
+let manufacturers={}
+
+data.forEach(p=>{
+
+let row=`<tr>
+<td>${p.name}</td>
+<td>${p.manufacturer}</td>
+<td>${p.price}</td>
+
+<td>
+<button onclick="editProduct('${p.name}')">Edit</button>
+<button onclick="deleteProduct('${p.name}')">Delete</button>
+</td>
+
+</tr>`
+
+table.innerHTML+=row
+
+
+if(manufacturers[p.manufacturer])
+manufacturers[p.manufacturer]++
+else
+manufacturers[p.manufacturer]=1
+
+})
+
+drawChart(manufacturers)
+
+})
+
+}
+
+
+function deleteProduct(name){
+
+fetch("/delete/"+name)
+.then(res=>res.json())
+.then(data=>{
+alert(data.message)
+loadProducts()
+})
+
+}
+
+
+function editProduct(name){
+
+let newPrice=prompt("Enter new price")
+
+fetch("/update",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+name:name,
+price:newPrice
+})
+})
+.then(res=>res.json())
+.then(data=>{
+alert(data.message)
+loadProducts()
+})
+
+}
+
+
+function searchProduct(){
+
+let input=document.getElementById("search").value.toLowerCase()
+let rows=document.querySelectorAll("#tableBody tr")
+
+rows.forEach(row=>{
+
+let text=row.innerText.toLowerCase()
+
+row.style.display=text.includes(input) ? "" : "none"
+
+})
+
+}
+
+
+let chart
+
+function drawChart(data){
+
+let labels=Object.keys(data)
+let values=Object.values(data)
+
+if(chart) chart.destroy()
+
+let ctx=document.getElementById("chart")
+
+chart=new Chart(ctx,{
+type:"bar",
+data:{
+labels:labels,
+datasets:[{
+label:"Products per Manufacturer",
+data:values
+}]
+}
+})
+
+}
+
+loadProducts()
+
+</script>
+
+</body>
+</html>
